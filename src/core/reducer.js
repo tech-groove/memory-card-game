@@ -6,8 +6,10 @@ export function getInitialState() {
     deck: [],
     selected: [],
     moves: 0,
+    score: 0,
     lock: false,
-    status: GameStatus.IDLE
+    status: GameStatus.IDLE,
+    difficulty: "normal"
   };
 }
 
@@ -25,6 +27,14 @@ function validateSelected(state) {
   }
 }
 
+function normalizeScoreDelta(value) {
+  if (value === undefined) return 0;
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error("scoreDelta는 유한한 숫자여야 합니다.");
+  }
+  return Math.trunc(value);
+}
+
 export function reducer(state, action) {
   switch (action.type) {
     case "START": {
@@ -33,8 +43,10 @@ export function reducer(state, action) {
         deck,
         selected: [],
         moves: 0,
+        score: 0,
         lock: false,
-        status: GameStatus.PLAYING
+        status: GameStatus.PLAYING,
+        difficulty: action.payload.difficulty ?? "custom"
       };
     }
     case "RESET":
@@ -67,11 +79,13 @@ export function reducer(state, action) {
         ids.has(card.id) ? { ...card, state: CardState.MATCHED } : card
       );
       const status = allMatched(deck) ? GameStatus.CLEARED : GameStatus.PLAYING;
+      const scoreDelta = normalizeScoreDelta(action.payload?.scoreDelta);
       return {
         ...state,
         deck,
         selected: [],
         moves: state.moves + 1,
+        score: Math.max(0, state.score + scoreDelta),
         lock: false,
         status
       };
@@ -85,11 +99,13 @@ export function reducer(state, action) {
       const deck = state.deck.map((card) =>
         ids.has(card.id) ? { ...card, state: CardState.FACE_DOWN } : card
       );
+      const scoreDelta = normalizeScoreDelta(action.payload?.scoreDelta);
       return {
         ...state,
         deck,
         selected: [],
         moves: state.moves + 1,
+        score: Math.max(0, state.score + scoreDelta),
         lock: false
       };
     }

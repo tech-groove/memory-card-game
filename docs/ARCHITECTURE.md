@@ -11,15 +11,18 @@ Build a memory card matching game with:
 ## Recommended Architecture
 **3-layer structure**
 1. **Core (Domain / Engine)**  
-   - Pure logic: state, actions, reducer, deck creation, shuffle, selectors  
+   - Pure logic: state, actions, reducer, deck creation, shuffle, selectors
+   - Scoring boundaries (`score >= 0`) and card-state invariants
    - No UI, no timers, no storage
 
 2. **App (Use cases / Controller)**  
-   - Orchestrates flows: timers, mismatch delay, difficulty, persistence  
-   - Calls Core reducer and triggers follow-up actions after timeouts
+   - Orchestrates flows: timers, mismatch delay, difficulty presets, scoring policy
+   - Calls Core reducer and triggers follow-up actions after timeouts (`LOCK` -> `RESOLVE_MISMATCH`)
 
 3. **UI (Presentation / Renderer)**  
    - DOM rendering, event binding, accessibility
+   - Difficulty selector + board rendering (picture cards)
+   - Card flip / return animations
    - Converts UI events to App actions
 
 ### Why this architecture
@@ -34,17 +37,24 @@ Core stays the same. Changes are isolated to adapters:
 - **Lifecycle Adapter**: handle background/foreground transitions (pause/resume timers)
 
 ## Folder Layout (Web-first)
+```
 src/
-core/
-app/
-ui/
-main.ts
+  core/
+  app/
+  ui/
+  main.js
+  styles.css
+  server.js
 tests/
 docs/
+```
 
 
 ## Non-Functional Requirements
 - Correctness: input lock during mismatch animation
-- Performance: event delegation + minimal DOM updates
-- Security: avoid unsafe HTML injection patterns; validate persisted data
-- Testability: reducer + controller test coverage
+- Performance: event delegation + avoid heavy work in render hot path
+- Security:
+  - avoid unsafe HTML injection patterns (`innerHTML` with user input)
+  - validate external input (difficulty names, deck size)
+  - prevent static server path traversal
+- Testability: reducer + controller + UI helper coverage

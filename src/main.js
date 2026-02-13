@@ -4,7 +4,7 @@ import { mountWebGame } from "./ui/web.js";
 export function bootstrapForBrowser(root) {
   const controller = createGameController();
   mountWebGame(root, controller);
-  controller.start(16);
+  controller.startWithDifficulty("normal");
   return controller;
 }
 
