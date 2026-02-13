@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "start": "node src/server.js"
+    "test:watch": "node --test --watch",
+    "start": "node src/server.js",
+    "dev": "node src/dev-server.js"
   }
 }

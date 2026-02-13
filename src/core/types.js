@@ -7,5 +7,6 @@ export const CardState = Object.freeze({
 export const GameStatus = Object.freeze({
   IDLE: "idle",
   PLAYING: "playing",
-  CLEARED: "cleared"
+  CLEARED: "cleared",
+  GAME_OVER: "gameOver"
 });

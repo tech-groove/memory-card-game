@@ -7,6 +7,9 @@ export function getInitialState() {
     selected: [],
     moves: 0,
     score: 0,
+    combo: 0,
+    bestCombo: 0,
+    maxMoves: null,
     lock: false,
     status: GameStatus.IDLE,
     difficulty: "normal"
@@ -35,6 +38,18 @@ function normalizeScoreDelta(value) {
   return Math.trunc(value);
 }
 
+function normalizeMaxMoves(value) {
+  if (value === undefined || value === null) return null;
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error("maxMoves는 1 이상의 정수여야 합니다.");
+  }
+  return value;
+}
+
+function isOutOfMoves(nextMoves, maxMoves) {
+  return maxMoves !== null && nextMoves >= maxMoves;
+}
+
 export function reducer(state, action) {
   switch (action.type) {
     case "START": {
@@ -44,6 +59,9 @@ export function reducer(state, action) {
         selected: [],
         moves: 0,
         score: 0,
+        combo: 0,
+        bestCombo: 0,
+        maxMoves: normalizeMaxMoves(action.payload.maxMoves),
         lock: false,
         status: GameStatus.PLAYING,
         difficulty: action.payload.difficulty ?? "custom"
@@ -78,14 +96,22 @@ export function reducer(state, action) {
       const deck = state.deck.map((card) =>
         ids.has(card.id) ? { ...card, state: CardState.MATCHED } : card
       );
-      const status = allMatched(deck) ? GameStatus.CLEARED : GameStatus.PLAYING;
+      const nextMoves = state.moves + 1;
       const scoreDelta = normalizeScoreDelta(action.payload?.scoreDelta);
+      const nextCombo = state.combo + 1;
+      const status = allMatched(deck)
+        ? GameStatus.CLEARED
+        : isOutOfMoves(nextMoves, state.maxMoves)
+          ? GameStatus.GAME_OVER
+          : GameStatus.PLAYING;
       return {
         ...state,
         deck,
         selected: [],
-        moves: state.moves + 1,
+        moves: nextMoves,
         score: Math.max(0, state.score + scoreDelta),
+        combo: nextCombo,
+        bestCombo: Math.max(state.bestCombo, nextCombo),
         lock: false,
         status
       };
@@ -99,14 +125,17 @@ export function reducer(state, action) {
       const deck = state.deck.map((card) =>
         ids.has(card.id) ? { ...card, state: CardState.FACE_DOWN } : card
       );
+      const nextMoves = state.moves + 1;
       const scoreDelta = normalizeScoreDelta(action.payload?.scoreDelta);
       return {
         ...state,
         deck,
         selected: [],
-        moves: state.moves + 1,
+        moves: nextMoves,
         score: Math.max(0, state.score + scoreDelta),
-        lock: false
+        combo: 0,
+        lock: false,
+        status: isOutOfMoves(nextMoves, state.maxMoves) ? GameStatus.GAME_OVER : GameStatus.PLAYING
       };
     }
     default:

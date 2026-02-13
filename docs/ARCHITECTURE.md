@@ -16,13 +16,15 @@ Build a memory card matching game with:
    - No UI, no timers, no storage
 
 2. **App (Use cases / Controller)**  
-   - Orchestrates flows: timers, mismatch delay, difficulty presets, scoring policy
+   - Orchestrates flows: timers, mismatch delay, difficulty presets, scoring/combos/max-moves policy
    - Calls Core reducer and triggers follow-up actions after timeouts (`LOCK` -> `RESOLVE_MISMATCH`)
 
 3. **UI (Presentation / Renderer)**  
    - DOM rendering, event binding, accessibility
-   - Difficulty selector + board rendering (picture cards)
+   - Difficulty selector + board rendering (original SVG card art)
    - Card flip / return animations
+   - Combo feedback (`Combo xN!`) and result modal (`승리/게임 오버`)
+   - SFX playback with ON/OFF toggle
    - Converts UI events to App actions
 
 ### Why this architecture
@@ -56,5 +58,6 @@ docs/
 - Security:
   - avoid unsafe HTML injection patterns (`innerHTML` with user input)
   - validate external input (difficulty names, deck size)
+  - avoid remote media dependencies for card assets (local deterministic SVG generation)
   - prevent static server path traversal
 - Testability: reducer + controller + UI helper coverage

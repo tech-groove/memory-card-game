@@ -33,6 +33,13 @@ function findMismatchPair(state) {
   throw new Error("mismatch pair를 찾을 수 없습니다.");
 }
 
+function findMatchPair(state) {
+  const first = state.deck[0];
+  const second = state.deck.find((c) => c.id !== first.id && c.pairId === first.pairId);
+  if (!second) throw new Error("match pair를 찾을 수 없습니다.");
+  return [first.id, second.id];
+}
+
 test("mismatch: lock 후 지연 해제, 카드 원복, 점수 하한 0 유지", () => {
   const fake = createFakeScheduler();
   const controller = createGameController({ delayMs: 500, schedule: fake.schedule });
@@ -52,40 +59,81 @@ test("mismatch: lock 후 지연 해제, 카드 원복, 점수 하한 0 유지", 
   assert.equal(after.selected.length, 0);
   assert.equal(after.moves, 1);
   assert.equal(after.score, 0);
+  assert.equal(after.combo, 0);
 });
 
-test("match: 즉시 RESOLVE_MATCH 처리 및 점수 증가", () => {
-  const controller = createGameController({ matchScore: 70 });
-  controller.start(4, { seed: 3 });
-  const deck = controller.getState().deck;
-  const first = deck[0];
-  const second = deck.find((c) => c.id !== first.id && c.pairId === first.pairId);
-  assert.ok(second);
+test("연속 매칭 시 콤보 보너스 점수가 누적된다", () => {
+  const controller = createGameController({ matchScore: 50, comboBonus: 15 });
+  controller.start(4, { seed: 2 });
 
-  controller.flip(first.id);
-  controller.flip(second.id);
-  const state = controller.getState();
+  const [m1a, m1b] = findMatchPair(controller.getState());
+  controller.flip(m1a);
+  controller.flip(m1b);
+  const afterFirst = controller.getState();
+  assert.equal(afterFirst.score, 50);
+  assert.equal(afterFirst.combo, 1);
 
-  const c1 = state.deck.find((c) => c.id === first.id);
-  const c2 = state.deck.find((c) => c.id === second.id);
-  assert.equal(c1.state, "matched");
-  assert.equal(c2.state, "matched");
-  assert.equal(state.moves, 1);
-  assert.equal(state.score, 70);
+  const remaining = afterFirst.deck.filter((c) => c.state === "faceDown");
+  controller.flip(remaining[0].id);
+  controller.flip(remaining[1].id);
+  const afterSecond = controller.getState();
+  assert.equal(afterSecond.combo, 2);
+  assert.equal(afterSecond.score, 115);
+  assert.equal(afterSecond.bestCombo, 2);
 });
 
-test("startWithDifficulty: 프리셋 크기/난이도 반영", () => {
+test("startWithDifficulty: 프리셋 크기/난이도/maxMoves 반영", () => {
   const controller = createGameController();
   controller.startWithDifficulty("hard", { seed: 7 });
   const state = controller.getState();
+  const rules = controller.getActiveRules();
 
   assert.equal(state.difficulty, "hard");
   assert.equal(state.deck.length, 24);
+  assert.equal(state.maxMoves, 52);
+  assert.equal(rules.comboBonus, 20);
+  assert.equal(rules.matchScore, 90);
+});
+
+test("maxMoves 도달 시 gameOver 상태로 전환", () => {
+  const fake = createFakeScheduler();
+  const customPresets = {
+    tiny: {
+      size: 4,
+      mismatchDelayMs: 100,
+      matchScore: 10,
+      mismatchPenalty: 5,
+      comboBonus: 5,
+      maxMoves: 1
+    }
+  };
+  const controller = createGameController({
+    schedule: fake.schedule,
+    difficultyPresets: customPresets
+  });
+  controller.startWithDifficulty("tiny", { seed: 1 });
+  const [a, b] = findMismatchPair(controller.getState());
+  controller.flip(a);
+  controller.flip(b);
+  fake.flushAll();
+
+  assert.equal(controller.getState().status, "gameOver");
 });
 
 test("startWithDifficulty: 지원하지 않는 난이도면 에러", () => {
   const controller = createGameController();
   assert.throws(() => controller.startWithDifficulty("nightmare"), /지원하지 않는 난이도/);
+});
+
+test("flip: 비정상 cardId 입력은 무시한다", () => {
+  const controller = createGameController();
+  controller.start(4, { seed: 1 });
+  const before = controller.getState();
+  controller.flip("");
+  controller.flip(null);
+  controller.flip(123);
+  const after = controller.getState();
+  assert.deepEqual(after, before);
 });
 
 test("reset: pending mismatch 타이머를 취소", () => {
